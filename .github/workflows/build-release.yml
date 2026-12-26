@@ -2,17 +2,24 @@ name: Build and Release APK
 
 on:
   push:
+    branches: [main, master]
     tags:
       - "v*"
+    # path filters apply to branch pushes only; tag pushes still always run
+    paths:
+      - "*.zip"
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag to create/update"
         required: false
-        default: "v0.1.6-extended"
+        default: "v0.2.0-extended"
 
 permissions:
   contents: write
+
+env:
+  DEFAULT_TAG: v0.2.0-extended
 
 jobs:
   build-and-release:
@@ -22,6 +29,26 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Extract uploaded zip and commit
+        if: github.ref_type == 'branch'
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "No zip in repo root, building the current code"
+            exit 0
+          fi
+          for z in "${zips[@]}"; do
+            # the Actions token is not allowed to push workflow files
+            unzip -o "$z" -x '.github/workflows/*'
+            rm "$z"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply update from ${zips[*]}"
+          git push origin "HEAD:$GITHUB_REF_NAME"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -52,13 +79,24 @@ jobs:
       - name: Attach APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="$DEFAULT_TAG"
+          fi
           APK_PATH="app/build/outputs/apk/preview/app-arm64-v8a-preview.apk"
+          NOTES=.github/release-notes.md
+          [ -f "$NOTES" ] || echo "Automated ARM64-v8a APK build." > "$NOTES"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
+            gh release edit "$TAG" --notes-file "$NOTES"
           else
             gh release create "$TAG" "$APK_PATH" \
+              --target "$(git rev-parse HEAD)" \
               --title "mpv-extended $TAG (ARM64-v8a)" \
-              --notes "Automated ARM64-v8a APK build with Next Player-style MediaStore library and VLC-like player controls."
+              --notes-file "$NOTES"
           fi
