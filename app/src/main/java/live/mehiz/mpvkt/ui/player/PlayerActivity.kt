@@ -1,5 +1,9 @@
 package live.mehiz.mpvkt.ui.player
 
+import android.widget.Toast
+import live.mehiz.mpvkt.ui.home.MediaLibraryRepository
+import live.mehiz.mpvkt.ui.home.MediaSortBy
+import live.mehiz.mpvkt.ui.home.MediaSortOrder
 import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.BroadcastReceiver
@@ -198,6 +202,10 @@ class PlayerActivity : AppCompatActivity() {
         mpv.eventFlow
           .filter { (eventId, _) -> eventId == MPV.mpvEvent.MPV_EVENT_FILE_LOADED }
           .onEach {
+            intent.data?.let {
+              playerPreferences.lastPlayedUri.set(it.toString())
+              playerPreferences.lastPlayedTitle.set(intent.getStringExtra("title").orEmpty())
+            }
             setOrientation()
             viewModel.changeVideoAspect(playerManager.video.aspect.value)
           }
@@ -250,20 +258,61 @@ class PlayerActivity : AppCompatActivity() {
     }
   }
 
+  // session-only: auto -> landscape -> portrait -> auto. Never saved, so auto-rotate survives.
   private fun cycleScreenRotations() {
-    requestedOrientation = when (requestedOrientation) {
-      ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
-      ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
-      ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
-      -> {
-        playerPreferences.orientation.set(PlayerOrientation.SensorPortrait)
-        ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-      }
+    manualOrientationOverride = when (manualOrientationOverride) {
+      null -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+      ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+      else -> null
+    }
+    setOrientation()
+    val label = when (manualOrientationOverride) {
+      null -> "Rotation: default"
+      ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> "Rotation: landscape"
+      else -> "Rotation: portrait"
+    }
+    Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
+  }
 
-      else -> {
-        playerPreferences.orientation.set(PlayerOrientation.SensorLandscape)
-        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+  fun mpvCommand(vararg args: String) {
+    mpv.command(*args)
+  }
+
+  private fun mpvCommandSafe(vararg args: String) {
+    if (service != null) mpv.command(*args)
+  }
+
+  fun mpvValue(name: String): String? = mpv.getPropertyString(name)
+
+  fun enterPipNow() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      enterPictureInPictureMode(createPipParams())
+    }
+  }
+
+  fun playSibling(step: Int) {
+    lifecycleScope.launch {
+      val all = MediaLibraryRepository.loadVideos(this@PlayerActivity)
+      val current = all.find { it.uri == intent.data } ?: all.find { it.name == service?.fileName }
+      val siblings = current?.let { c ->
+        MediaLibraryRepository.sortVideos(
+          all.filter { it.folderPath == c.folderPath },
+          MediaSortBy.NAME,
+          MediaSortOrder.ASCENDING,
+        )
+      }.orEmpty()
+      val next = siblings.getOrNull(siblings.indexOfFirst { it.id == current?.id } + step)
+      if (next == null) {
+        Toast.makeText(this@PlayerActivity, "No more videos in this folder", Toast.LENGTH_SHORT).show()
+        return@launch
       }
+      service?.saveState()
+      mpv.command("set", "ab-loop-a", "no")
+      mpv.command("set", "ab-loop-b", "no")
+      val nextIntent = Intent(Intent.ACTION_VIEW, next.uri).setClass(this@PlayerActivity, PlayerActivity::class.java)
+        .putExtra("title", next.name)
+      setIntent(nextIntent)
+      service?.play(nextIntent)
     }
   }
 
@@ -382,6 +431,8 @@ class PlayerActivity : AppCompatActivity() {
     super.onNewIntent(intent)
     manualOrientationOverride = null
     setIntent(intent)
+    mpvCommandSafe("set", "ab-loop-a", "no")
+    mpvCommandSafe("set", "ab-loop-b", "no")
     service?.play(intent)
   }
 

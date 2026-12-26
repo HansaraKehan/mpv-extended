@@ -1,5 +1,8 @@
 package live.mehiz.mpvkt.ui.theme
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -69,6 +72,25 @@ enum class AppThemeColor(
     lightContainer = Color(0xFFFFCDD2),
     darkContainer = Color(0xFF6D1B1B),
   ),
+  Custom(
+    label = "Custom",
+    lightPrimary = Color(0xFFE65100),
+    darkPrimary = Color(0xFFFF8800),
+    lightContainer = Color(0xFFFFE0B2),
+    darkContainer = Color(0xFF5D2D00),
+  ),
+}
+
+private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
+  val on = if (accent.luminance() > 0.4f) Color.Black else Color.White
+  val container = lerp(accent, if (dark) Color.Black else Color.White, 0.65f)
+  val onContainer = if (dark) Color.White else Color.Black
+  return copy(
+    primary = accent, onPrimary = on, primaryContainer = container, onPrimaryContainer = onContainer,
+    secondary = accent, onSecondary = on, secondaryContainer = container, onSecondaryContainer = onContainer,
+    tertiary = accent, onTertiary = on, tertiaryContainer = container, onTertiaryContainer = onContainer,
+    inversePrimary = accent,
+  )
 }
 
 private fun buildLightScheme(accent: AppThemeColor) = lightColorScheme(
@@ -154,9 +176,10 @@ fun MpvKtTheme(content: @Composable () -> Unit) {
   val darkTheme = isSystemInDarkTheme()
   val dynamicColor by preferences.materialYou.collectAsState()
   val themeColor by preferences.themeColor.collectAsState()
+  val customColor by preferences.customColor.collectAsState()
   val context = LocalContext.current
 
-  val colorScheme = when {
+  val baseScheme = when {
     dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
       when (darkMode) {
         DarkMode.Dark -> dynamicDarkColorScheme(context)
@@ -170,6 +193,14 @@ fun MpvKtTheme(content: @Composable () -> Unit) {
     darkMode == DarkMode.Light -> buildLightScheme(themeColor)
 
     else -> if (darkTheme) buildDarkScheme(themeColor) else buildLightScheme(themeColor)
+  }
+
+  val isDark = darkMode == DarkMode.Dark || (darkMode == DarkMode.System && darkTheme)
+  val usesDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+  val colorScheme = if (themeColor == AppThemeColor.Custom && !usesDynamic) {
+    baseScheme.withAccent(Color(customColor), isDark)
+  } else {
+    baseScheme
   }
 
   CompositionLocalProvider(

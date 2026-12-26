@@ -1,5 +1,8 @@
 package live.mehiz.mpvkt.ui.preferences
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Slider
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +56,7 @@ import me.zhanghai.compose.preference.SwitchPreference
 @Serializable
 object AppearancePreferencesScreen : Screen {
   @Composable
+  @OptIn(ExperimentalLayoutApi::class)
   override fun Content() {
     val preferences = App.graph.appearancePreferences
     val context = LocalContext.current
@@ -109,19 +113,21 @@ object AppearancePreferencesScreen : Screen {
             title = { Text(text = "Theme colour") },
           )
           val selectedColor by preferences.themeColor.collectAsState()
+          val customColor by preferences.customColor.collectAsState()
           Column(
             modifier = Modifier
               .fillMaxWidth()
               .padding(horizontal = 16.dp, vertical = 8.dp),
           ) {
-            Row(
+            FlowRow(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(14.dp),
-              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
               AppThemeColor.entries.forEach { preset ->
                 val isSelected = preset == selectedColor
-                val swatchColor = preset.darkPrimary
+                val swatchColor =
+                  if (preset == AppThemeColor.Custom) Color(customColor) else preset.darkPrimary
                 Box(
                   modifier = Modifier
                     .size(40.dp)
@@ -157,6 +163,20 @@ object AppearancePreferencesScreen : Screen {
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (selectedColor == AppThemeColor.Custom) {
+              listOf("Red" to 16, "Green" to 8, "Blue" to 0).forEach { (name, shift) ->
+                val channel = (customColor shr shift) and 0xFF
+                Text("$name: $channel", style = MaterialTheme.typography.bodySmall)
+                Slider(
+                  value = channel.toFloat(),
+                  onValueChange = {
+                    val updated = (customColor and (0xFF shl shift).inv()) or (it.toInt() shl shift)
+                    preferences.customColor.set(updated)
+                  },
+                  valueRange = 0f..255f,
+                )
+              }
+            }
           }
         }
       }

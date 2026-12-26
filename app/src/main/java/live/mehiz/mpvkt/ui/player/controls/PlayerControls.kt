@@ -1,5 +1,15 @@
 package live.mehiz.mpvkt.ui.player.controls
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -152,14 +162,16 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
     }
   }
   val customButton by viewModel.primaryButton.collectAsState()
+  var toolsOpen by remember { mutableStateOf(false) }
 
   LaunchedEffect(
     controlsShown,
     paused,
     seekbarDragPosition,
     resetControls,
+    toolsOpen,
   ) {
-    if (controlsShown && !paused && seekbarDragPosition == null) {
+    if (controlsShown && !toolsOpen && !paused && seekbarDragPosition == null) {
       delay(playerTimeToDisappear.toLong().milliseconds)
       viewModel.hideControls()
     }
@@ -380,19 +392,6 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
               )
             }
 
-            controlsShown && !areControlsLocked -> Image(
-              painter = rememberAnimatedVectorPainter(icon, !paused),
-              modifier = Modifier
-                .size(84.dp)
-                .clip(CircleShape)
-                .clickable(
-                  interaction,
-                  ripple(),
-                  onClick = viewModel::pauseUnpause,
-                )
-                .padding(14.dp),
-              contentDescription = null,
-            )
           }
         }
         AnimatedVisibility(
@@ -410,7 +409,7 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
             fadeOut(playerControlsExitAnimationSpec())
           },
           modifier = Modifier.constrainAs(seekbar) {
-            bottom.linkTo(parent.bottom, spacing.medium)
+            bottom.linkTo(bottomLeftControls.top)
           },
         ) {
           val invertDuration by playerPreferences.invertDuration.collectAsState()
@@ -507,89 +506,80 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
             onMoreLongClick = { onOpenPanel(Panels.VideoFilters) },
           )
         }
-        // Bottom right controls
-        val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
+        val activity = LocalActivity.current!! as PlayerActivity
+        // VLC puts the speed chip top-right under the title bar; shown at 1.00x too
         AnimatedVisibility(
           controlsShown && !areControlsLocked,
-          enter = if (!reduceMotion) {
-            slideInHorizontally(playerControlsEnterAnimationSpec()) { it } +
-              fadeIn(playerControlsEnterAnimationSpec())
-          } else {
-            fadeIn(playerControlsEnterAnimationSpec())
-          },
-          exit = if (!reduceMotion) {
-            slideOutHorizontally(playerControlsExitAnimationSpec()) { it } +
-              fadeOut(playerControlsExitAnimationSpec())
-          } else {
-            fadeOut(playerControlsExitAnimationSpec())
-          },
+          enter = fadeIn(),
+          exit = fadeOut(),
           modifier = Modifier.constrainAs(bottomRightControls) {
-            bottom.linkTo(seekbar.top)
-            end.linkTo(seekbar.end)
+            top.linkTo(topRightControls.bottom)
+            end.linkTo(parent.end)
           },
         ) {
-          val activity = LocalActivity.current!! as PlayerActivity
-          BottomRightPlayerControls(
-            customButton = customButton,
-            customButtonTitle = customButtonTitle,
-            isPipAvailable = activity.isPipSupported,
-            onPipClick = {
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                activity.enterPictureInPictureMode(activity.createPipParams())
-              } else {
-                activity.enterPictureInPictureMode()
-              }
-            },
-            onCustomButtonClick = { customButton?.let(playerManager::runCustomButton) },
-            onCustomButtonLongClick = { customButton?.let { playerManager.runCustomButton(it, longPress = true) } },
-            onAspectClick = {
-              viewModel.changeVideoAspect(
-                when (aspectRatio) {
-                  VideoAspect.Fit -> VideoAspect.Stretch
-                  VideoAspect.Stretch -> VideoAspect.Crop
-                  VideoAspect.Crop -> VideoAspect.Fit
-                },
+          val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            customButton?.let { button ->
+              ControlsButton(
+                text = customButtonTitle,
+                onClick = { playerManager.runCustomButton(button) },
+                onLongClick = { playerManager.runCustomButton(button, longPress = true) },
               )
-            },
-          )
+            }
+            ControlsButton(
+              text = stringResource(R.string.player_speed, playbackSpeed),
+              onClick = { onOpenSheet(Sheets.PlaybackSpeed) },
+              onLongClick = { playback.setSpeed(1f) },
+            )
+          }
         }
-        // Bottom left controls
         AnimatedVisibility(
           controlsShown && !areControlsLocked,
-          enter = if (!reduceMotion) {
-            slideInHorizontally(playerControlsEnterAnimationSpec()) { -it } +
-              fadeIn(playerControlsEnterAnimationSpec())
-          } else {
-            fadeIn(playerControlsEnterAnimationSpec())
-          },
-          exit = if (!reduceMotion) {
-            slideOutHorizontally(playerControlsExitAnimationSpec()) { -it } +
-              fadeOut(playerControlsExitAnimationSpec())
-          } else {
-            fadeOut(playerControlsExitAnimationSpec())
-          },
+          enter = fadeIn(playerControlsEnterAnimationSpec()),
+          exit = fadeOut(playerControlsExitAnimationSpec()),
           modifier = Modifier.constrainAs(bottomLeftControls) {
-            bottom.linkTo(seekbar.top)
-            start.linkTo(seekbar.start)
-            width = Dimension.fillToConstraints
-            end.linkTo(bottomRightControls.start)
+            bottom.linkTo(parent.bottom, spacing.small)
+            start.linkTo(parent.start)
+            end.linkTo(parent.end)
           },
         ) {
-          val showChapterIndicator by playerPreferences.currentChaptersIndicator.collectAsState()
-          BottomLeftPlayerControls(
-            playbackSpeed = playbackSpeed,
-            showChapterIndicator = showChapterIndicator,
-            currentChapter = chapters.getOrNull(currentChapter),
-            onLockControls = viewModel::lockControls,
-            onCycleRotation = viewModel::cycleScreenRotations,
-            onPlaybackSpeedChange = {
-              playback.setSpeed(it)
-              playback.setDefaultSpeed(it)
-            },
-            onOpenSheet = onOpenSheet,
-            onSubtitlesLongClick = { onOpenPanel(Panels.SubtitleSettings) },
-            onAudioLongClick = { onOpenPanel(Panels.AudioDelay) },
-          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            ControlsButton(Icons.Default.LockOpen, onClick = viewModel::lockControls)
+            ControlsButton(Icons.Default.ScreenRotation, onClick = viewModel::cycleScreenRotations)
+            ControlsButton(Icons.Default.SkipPrevious, onClick = { activity.playSibling(-1) })
+            ControlsButton(
+              if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+              onClick = viewModel::pauseUnpause,
+            )
+            ControlsButton(Icons.Default.SkipNext, onClick = { activity.playSibling(1) })
+            ControlsButton(
+              Icons.Default.AspectRatio,
+              onClick = {
+                viewModel.changeVideoAspect(
+                  when (aspectRatio) {
+                    VideoAspect.Fit -> VideoAspect.Stretch
+                    VideoAspect.Stretch -> VideoAspect.Crop
+                    VideoAspect.Crop -> VideoAspect.Fit
+                  },
+                )
+              },
+            )
+            Box {
+              ControlsButton(Icons.Default.Build, onClick = { toolsOpen = true })
+              PlayerToolsMenu(
+                expanded = toolsOpen,
+                activity = activity,
+                hasChapters = chapters.isNotEmpty(),
+                onChapters = { onOpenSheet(Sheets.Chapters) },
+                onSeek = { viewModel.seekTo(it, true) },
+                onDismiss = { toolsOpen = false },
+              )
+            }
+          }
         }
       }
     }

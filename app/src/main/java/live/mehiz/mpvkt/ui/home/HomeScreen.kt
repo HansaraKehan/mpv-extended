@@ -1,5 +1,10 @@
 package live.mehiz.mpvkt.ui.home
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.FloatingActionButton
+import live.mehiz.mpvkt.App
+import live.mehiz.mpvkt.preferences.preference.collectAsState
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -132,7 +137,15 @@ object HomeScreen : Screen {
 
     var allVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = All Videos, 1 = Folders
+    val pagerState = rememberPagerState { 2 } // 0 = All Videos, 1 = Folders
+    val selectedTab = pagerState.currentPage
+    val playerPreferences = App.graph.playerPreferences
+    val lastUri by playerPreferences.lastPlayedUri.collectAsState()
+    val lastTitle by playerPreferences.lastPlayedTitle.collectAsState()
+    val pinned by playerPreferences.pinnedFolders.collectAsState()
+    fun togglePin(path: String) {
+      playerPreferences.pinnedFolders.set(if (path in pinned) pinned - path else pinned + path)
+    }
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
 
     var isSearchActive by remember { mutableStateOf(false) }
@@ -217,14 +230,14 @@ object HomeScreen : Screen {
       }
     }
 
-    val folders = remember(allVideos, searchQuery, sortBy, sortOrder) {
+    val folders = remember(allVideos, searchQuery, sortBy, sortOrder, pinned) {
       val grouped = MediaLibraryRepository.groupByFolder(allVideos)
       val filtered = if (searchQuery.isBlank()) {
         grouped
       } else {
         grouped.filter { it.name.contains(searchQuery, ignoreCase = true) }
       }
-      MediaLibraryRepository.sortFolders(filtered, sortBy, sortOrder)
+      MediaLibraryRepository.sortFolders(filtered, sortBy, sortOrder).sortedBy { it.path !in pinned }
     }
 
     val currentFolder = remember(folders, selectedFolderPath) {
@@ -267,6 +280,13 @@ object HomeScreen : Screen {
     }
 
     Scaffold(
+      floatingActionButton = {
+        if (lastUri.isNotEmpty()) {
+          FloatingActionButton(onClick = { playFile(lastUri, context, lastTitle) }) {
+            Icon(Icons.Default.PlayArrow, contentDescription = "Play last video")
+          }
+        }
+      },
       topBar = {
         if (isSearchActive) {
           TopAppBar(
@@ -400,30 +420,14 @@ object HomeScreen : Screen {
           return@Column
         }
 
-        if (selectedFolderPath == null) {
-          TabRow(selectedTabIndex = selectedTab) {
-            Tab(
-              selected = selectedTab == 0,
-              onClick = { selectedTab = 0 },
-              text = { Text("All Videos (${allVideos.size})") },
-              icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            )
-            Tab(
-              selected = selectedTab == 1,
-              onClick = { selectedTab = 1 },
-              text = { Text("Folders (${MediaLibraryRepository.groupByFolder(allVideos).size})") },
-              icon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            )
-          }
-        }
-
+        val library: @Composable (Int) -> Unit = { page ->
         when {
           isLoading && allVideos.isEmpty() -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
               CircularProgressIndicator()
             }
           }
-          selectedTab == 1 && selectedFolderPath == null -> {
+          page == 1 && selectedFolderPath == null -> {
             if (folders.isEmpty()) {
               EmptyLibraryState(
                 message = if (searchQuery.isNotBlank()) "No folders match \"$searchQuery\"" else "No video folders found",
@@ -441,6 +445,8 @@ object HomeScreen : Screen {
                   FolderGridItem(
                     folder = folder,
                     onClick = { selectedFolderPath = folder.path },
+                    pinned = folder.path in pinned,
+                    onLongClick = { togglePin(folder.path) },
                   )
                 }
               }
@@ -453,6 +459,8 @@ object HomeScreen : Screen {
                   FolderListItem(
                     folder = folder,
                     onClick = { selectedFolderPath = folder.path },
+                    pinned = folder.path in pinned,
+                    onLongClick = { togglePin(folder.path) },
                   )
                 }
               }
@@ -499,6 +507,25 @@ object HomeScreen : Screen {
               }
             }
           }
+        }
+        }
+
+        if (selectedFolderPath == null) {
+          TabRow(selectedTabIndex = selectedTab) {
+            listOf(Icons.Default.VideoLibrary to "All videos", Icons.Default.Folder to "Folders")
+              .forEachIndexed { index, (icon, label) ->
+                Tab(
+                  selected = selectedTab == index,
+                  onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                  modifier = Modifier.height(36.dp),
+                ) {
+                  Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+                }
+              }
+          }
+          HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { library(it) }
+        } else {
+          library(0)
         }
       }
     }
@@ -896,11 +923,11 @@ private fun VideoItemMenu(
 }
 
 @Composable
-private fun FolderListItem(folder: VideoFolder, onClick: () -> Unit) {
+private fun FolderListItem(folder: VideoFolder, pinned: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .combinedClickable(onClick = onClick)
+      .combinedClickable(onClick = onClick, onLongClick = onLongClick)
       .padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -921,7 +948,7 @@ private fun FolderListItem(folder: VideoFolder, onClick: () -> Unit) {
     Spacer(modifier = Modifier.width(12.dp))
     Column(modifier = Modifier.weight(1f)) {
       Text(
-        text = folder.name,
+        text = if (pinned) "📌 ${folder.name}" else folder.name,
         style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
@@ -939,12 +966,12 @@ private fun FolderListItem(folder: VideoFolder, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FolderGridItem(folder: VideoFolder, onClick: () -> Unit) {
+private fun FolderGridItem(folder: VideoFolder, pinned: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
   Column(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(10.dp))
-      .combinedClickable(onClick = onClick)
+      .combinedClickable(onClick = onClick, onLongClick = onLongClick)
       .background(MaterialTheme.colorScheme.surfaceContainerLow)
       .padding(12.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -957,7 +984,7 @@ private fun FolderGridItem(folder: VideoFolder, onClick: () -> Unit) {
     )
     Spacer(modifier = Modifier.height(6.dp))
     Text(
-      text = folder.name,
+      text = if (pinned) "📌 ${folder.name}" else folder.name,
       style = MaterialTheme.typography.bodyMedium,
       fontWeight = FontWeight.Medium,
       maxLines = 1,
