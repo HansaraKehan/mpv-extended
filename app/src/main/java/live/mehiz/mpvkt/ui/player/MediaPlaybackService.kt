@@ -212,6 +212,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     if (fileName.isNotBlank()) saveState()
     playIntent = intent
     playerManager.thumbnailer.sourceUri = intent.data ?: intent.getParcelableExtra(Intent.EXTRA_STREAM)
+    paused = false
     if (hasSurface) mpv.command("loadfile", path) else pendingFile = path
     requestAudioFocus()
     mediaSession.isActive = true
@@ -256,7 +257,10 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     mpv.setPropertyString("vo", voInUse)
     savedVid?.let { mpv.setPropertyString("vid", it) }
     savedVid = null
-    pendingFile?.let { mpv.command("loadfile", it) }
+    pendingFile?.let {
+      paused = false
+      mpv.command("loadfile", it)
+    }
     pendingFile = null
   }
 
@@ -301,6 +305,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     voInUse = if (decoderPreferences.gpuNext.get()) "gpu-next" else "gpu"
     mpv.setOptionString("vo", voInUse)
     mpv.setOptionString("profile", "fast")
+    mpv.setOptionString("pause", "no")
     mpv.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding.get()) "auto" else "no")
 
     if (decoderPreferences.useYUV420P.get()) mpv.setOptionString("vf", "format=yuv420p")
@@ -500,6 +505,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
 
   private fun onFileLoaded() {
     val intent = playIntent ?: return
+    paused = false
     fileName = getFileName(intent)
     setIntentExtras(intent.extras)
     val title = mpv.getPropertyString("media-title")

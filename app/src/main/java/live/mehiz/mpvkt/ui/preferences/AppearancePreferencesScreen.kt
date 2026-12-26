@@ -1,23 +1,40 @@
 package live.mehiz.mpvkt.ui.preferences
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.Serializable
@@ -26,6 +43,7 @@ import live.mehiz.mpvkt.R
 import live.mehiz.mpvkt.preferences.preference.collectAsState
 import live.mehiz.mpvkt.presentation.Screen
 import live.mehiz.mpvkt.presentation.preferences.MultiChoiceSegmentedButton
+import live.mehiz.mpvkt.ui.theme.AppThemeColor
 import live.mehiz.mpvkt.ui.theme.DarkMode
 import live.mehiz.mpvkt.ui.utils.LocalBackStack
 import me.zhanghai.compose.preference.PreferenceCategory
@@ -86,6 +104,60 @@ object AppearancePreferencesScreen : Screen {
             },
             enabled = isMaterialYouAvailable,
           )
+
+          PreferenceCategory(
+            title = { Text(text = "Theme colour") },
+          )
+          val selectedColor by preferences.themeColor.collectAsState()
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 8.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(14.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              AppThemeColor.entries.forEach { preset ->
+                val isSelected = preset == selectedColor
+                val swatchColor = preset.darkPrimary
+                Box(
+                  modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(swatchColor)
+                    .border(
+                      width = if (isSelected) 3.dp else 1.dp,
+                      color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                      shape = CircleShape,
+                    )
+                    .clickable {
+                      preferences.themeColor.set(preset)
+                      if (materialYou && isMaterialYouAvailable) {
+                        preferences.materialYou.set(false)
+                      }
+                    },
+                  contentAlignment = Alignment.Center,
+                ) {
+                  if (isSelected) {
+                    Icon(
+                      imageVector = Icons.Default.Check,
+                      contentDescription = preset.label,
+                      tint = Color(0xFF1A1A1A),
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                }
+              }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+              text = "Selected: ${selectedColor.label}",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
     }

@@ -14,24 +14,76 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import live.mehiz.mpvkt.App
 import live.mehiz.mpvkt.R
 import live.mehiz.mpvkt.preferences.preference.collectAsState
 
-private val lightScheme = lightColorScheme(
-  primary = primaryLight,
-  onPrimary = onPrimaryLight,
-  primaryContainer = primaryContainerLight,
-  onPrimaryContainer = onPrimaryContainerLight,
-  secondary = secondaryLight,
-  onSecondary = onSecondaryLight,
-  secondaryContainer = secondaryContainerLight,
-  onSecondaryContainer = onSecondaryContainerLight,
-  tertiary = tertiaryLight,
-  onTertiary = onTertiaryLight,
-  tertiaryContainer = tertiaryContainerLight,
-  onTertiaryContainer = onTertiaryContainerLight,
+enum class AppThemeColor(
+  val label: String,
+  val lightPrimary: Color,
+  val darkPrimary: Color,
+  val lightContainer: Color,
+  val darkContainer: Color,
+) {
+  VlcOrange(
+    label = "Orange",
+    lightPrimary = Color(0xFFE65100),
+    darkPrimary = Color(0xFFFF8800),
+    lightContainer = Color(0xFFFFE0B2),
+    darkContainer = Color(0xFF5D2D00),
+  ),
+  Blue(
+    label = "Blue",
+    lightPrimary = Color(0xFF1565C0),
+    darkPrimary = Color(0xFF90CAF9),
+    lightContainer = Color(0xFFBBDEFB),
+    darkContainer = Color(0xFF0D3B66),
+  ),
+  Purple(
+    label = "Purple",
+    lightPrimary = Color(0xFF7A4F81),
+    darkPrimary = Color(0xFFE9B5EE),
+    lightContainer = Color(0xFFFDD6FF),
+    darkContainer = Color(0xFF603768),
+  ),
+  Teal(
+    label = "Teal",
+    lightPrimary = Color(0xFF00796B),
+    darkPrimary = Color(0xFF80CBC4),
+    lightContainer = Color(0xFFB2DFDB),
+    darkContainer = Color(0xFF004D40),
+  ),
+  Green(
+    label = "Green",
+    lightPrimary = Color(0xFF2E7D32),
+    darkPrimary = Color(0xFFA5D6A7),
+    lightContainer = Color(0xFFC8E6C9),
+    darkContainer = Color(0xFF1B5E20),
+  ),
+  Red(
+    label = "Red",
+    lightPrimary = Color(0xFFC62828),
+    darkPrimary = Color(0xFFEF9A9A),
+    lightContainer = Color(0xFFFFCDD2),
+    darkContainer = Color(0xFF6D1B1B),
+  ),
+}
+
+private fun buildLightScheme(accent: AppThemeColor) = lightColorScheme(
+  primary = accent.lightPrimary,
+  onPrimary = Color.White,
+  primaryContainer = accent.lightContainer,
+  onPrimaryContainer = Color(0xFF1C1B1F),
+  secondary = accent.lightPrimary,
+  onSecondary = Color.White,
+  secondaryContainer = accent.lightContainer,
+  onSecondaryContainer = Color(0xFF1C1B1F),
+  tertiary = accent.lightPrimary,
+  onTertiary = Color.White,
+  tertiaryContainer = accent.lightContainer,
+  onTertiaryContainer = Color(0xFF1C1B1F),
   error = errorLight,
   onError = onErrorLight,
   errorContainer = errorContainerLight,
@@ -47,7 +99,7 @@ private val lightScheme = lightColorScheme(
   scrim = scrimLight,
   inverseSurface = inverseSurfaceLight,
   inverseOnSurface = inverseOnSurfaceLight,
-  inversePrimary = inversePrimaryLight,
+  inversePrimary = accent.darkPrimary,
   surfaceDim = surfaceDimLight,
   surfaceBright = surfaceBrightLight,
   surfaceContainerLowest = surfaceContainerLowestLight,
@@ -57,42 +109,42 @@ private val lightScheme = lightColorScheme(
   surfaceContainerHighest = surfaceContainerHighestLight,
 )
 
-private val darkScheme = darkColorScheme(
-  primary = primaryDark,
-  onPrimary = onPrimaryDark,
-  primaryContainer = primaryContainerDark,
-  onPrimaryContainer = onPrimaryContainerDark,
-  secondary = secondaryDark,
-  onSecondary = onSecondaryDark,
-  secondaryContainer = secondaryContainerDark,
-  onSecondaryContainer = onSecondaryContainerDark,
-  tertiary = tertiaryDark,
-  onTertiary = onTertiaryDark,
-  tertiaryContainer = tertiaryContainerDark,
-  onTertiaryContainer = onTertiaryContainerDark,
+private fun buildDarkScheme(accent: AppThemeColor) = darkColorScheme(
+  primary = accent.darkPrimary,
+  onPrimary = Color(0xFF1A1A1A),
+  primaryContainer = accent.darkContainer,
+  onPrimaryContainer = Color.White,
+  secondary = accent.darkPrimary,
+  onSecondary = Color(0xFF1A1A1A),
+  secondaryContainer = accent.darkContainer,
+  onSecondaryContainer = Color.White,
+  tertiary = accent.darkPrimary,
+  onTertiary = Color(0xFF1A1A1A),
+  tertiaryContainer = accent.darkContainer,
+  onTertiaryContainer = Color.White,
   error = errorDark,
   onError = onErrorDark,
   errorContainer = errorContainerDark,
   onErrorContainer = onErrorContainerDark,
-  background = backgroundDark,
-  onBackground = onBackgroundDark,
-  surface = surfaceDark,
-  onSurface = onSurfaceDark,
-  surfaceVariant = surfaceVariantDark,
-  onSurfaceVariant = onSurfaceVariantDark,
-  outline = outlineDark,
-  outlineVariant = outlineVariantDark,
+  background = Color(0xFF121212),
+  onBackground = Color(0xFFEEEEEE),
+  surface = Color(0xFF121212),
+  onSurface = Color(0xFFEEEEEE),
+  surfaceVariant = Color(0xFF2B2B2B),
+  onSurfaceVariant = Color(0xFFBDBDBD),
+  outline = Color(0xFF757575),
+  outlineVariant = Color(0xFF424242),
   scrim = scrimDark,
-  inverseSurface = inverseSurfaceDark,
-  inverseOnSurface = inverseOnSurfaceDark,
-  inversePrimary = inversePrimaryDark,
-  surfaceDim = surfaceDimDark,
-  surfaceBright = surfaceBrightDark,
-  surfaceContainerLowest = surfaceContainerLowestDark,
-  surfaceContainerLow = surfaceContainerLowDark,
-  surfaceContainer = surfaceContainerDark,
-  surfaceContainerHigh = surfaceContainerHighDark,
-  surfaceContainerHighest = surfaceContainerHighestDark,
+  inverseSurface = Color(0xFFEEEEEE),
+  inverseOnSurface = Color(0xFF1E1E1E),
+  inversePrimary = accent.lightPrimary,
+  surfaceDim = Color(0xFF121212),
+  surfaceBright = Color(0xFF333333),
+  surfaceContainerLowest = Color(0xFF0D0D0D),
+  surfaceContainerLow = Color(0xFF1A1A1A),
+  surfaceContainer = Color(0xFF1E1E1E),
+  surfaceContainerHigh = Color(0xFF262626),
+  surfaceContainerHighest = Color(0xFF303030),
 )
 
 @Composable
@@ -101,6 +153,7 @@ fun MpvKtTheme(content: @Composable () -> Unit) {
   val darkMode by preferences.darkMode.collectAsState()
   val darkTheme = isSystemInDarkTheme()
   val dynamicColor by preferences.materialYou.collectAsState()
+  val themeColor by preferences.themeColor.collectAsState()
   val context = LocalContext.current
 
   val colorScheme = when {
@@ -112,11 +165,11 @@ fun MpvKtTheme(content: @Composable () -> Unit) {
       }
     }
 
-    darkMode == DarkMode.Dark -> darkScheme
+    darkMode == DarkMode.Dark -> buildDarkScheme(themeColor)
 
-    darkMode == DarkMode.Light -> lightScheme
+    darkMode == DarkMode.Light -> buildLightScheme(themeColor)
 
-    else -> if (darkTheme) darkScheme else lightScheme
+    else -> if (darkTheme) buildDarkScheme(themeColor) else buildLightScheme(themeColor)
   }
 
   CompositionLocalProvider(

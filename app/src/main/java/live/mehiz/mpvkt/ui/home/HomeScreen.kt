@@ -475,7 +475,7 @@ object HomeScreen : Screen {
                 items(visibleVideos, key = { it.id }) { video ->
                   VideoGridItem(
                     video = video,
-                    onClick = { playFile(video.uri.toString(), context) },
+                    onClick = { playFile(video.uri.toString(), context, video.name) },
                     onInfoClick = { infoVideo = video },
                     onShareClick = { shareVideo(video, context) },
                     onDeleteClick = { requestDeleteVideo(video) },
@@ -490,7 +490,7 @@ object HomeScreen : Screen {
                 items(visibleVideos, key = { it.id }) { video ->
                   VideoListItem(
                     video = video,
-                    onClick = { playFile(video.uri.toString(), context) },
+                    onClick = { playFile(video.uri.toString(), context, video.name) },
                     onInfoClick = { infoVideo = video },
                     onShareClick = { shareVideo(video, context) },
                     onDeleteClick = { requestDeleteVideo(video) },
@@ -576,10 +576,11 @@ object HomeScreen : Screen {
     context.startActivity(Intent.createChooser(shareIntent, "Share video"))
   }
 
-  fun playFile(filepath: String, context: Context) {
+  fun playFile(filepath: String, context: Context, title: String? = null) {
     val i = Intent(Intent.ACTION_VIEW, filepath.toUri())
     i.setClass(context, PlayerActivity::class.java)
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    if (!title.isNullOrBlank()) i.putExtra("title", title)
     context.startActivity(i)
   }
 }

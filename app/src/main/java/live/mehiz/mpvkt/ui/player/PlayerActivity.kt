@@ -68,6 +68,7 @@ class PlayerActivity : AppCompatActivity() {
   private val playerPreferences = App.graph.playerPreferences
 
   private var loadIntentOnConnect = false
+  private var manualOrientationOverride: Int? = null
   private var pipRect: android.graphics.Rect? = null
   val isPipSupported by lazy { packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
   private var pipReceiver: BroadcastReceiver? = null
@@ -175,8 +176,23 @@ class PlayerActivity : AppCompatActivity() {
 
         mpv.propFlow<Double>("video-params/aspect")
           .filterNotNull()
-          .filter { isPipSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O }
-          .onEach { setPictureInPictureParams(createPipParams()) }
+          .onEach {
+            if (manualOrientationOverride == null && playerPreferences.orientation.get() == PlayerOrientation.Video) {
+              setOrientation()
+            }
+            if (isPipSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+              setPictureInPictureParams(createPipParams())
+            }
+          }
+          .launchIn(this)
+
+        mpv.propFlow<Int>("video-params/rotate")
+          .filterNotNull()
+          .onEach {
+            if (manualOrientationOverride == null && playerPreferences.orientation.get() == PlayerOrientation.Video) {
+              setOrientation()
+            }
+          }
           .launchIn(this)
 
         mpv.eventFlow
@@ -364,6 +380,7 @@ class PlayerActivity : AppCompatActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    manualOrientationOverride = null
     setIntent(intent)
     service?.play(intent)
   }
@@ -435,13 +452,20 @@ class PlayerActivity : AppCompatActivity() {
   }
 
   private fun setOrientation() {
+    manualOrientationOverride?.let {
+      requestedOrientation = it
+      return
+    }
     requestedOrientation = when (playerPreferences.orientation.get()) {
       PlayerOrientation.Free -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
 
-      PlayerOrientation.Video -> if ((player.getVideoOutAspect() ?: 0.0) > 1.0) {
-        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-      } else {
-        ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+      PlayerOrientation.Video -> {
+        val aspect = player.getVideoOutAspect()
+        when {
+          aspect == null || aspect <= 0.0 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
+          aspect > 1.0 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+          else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
       }
 
       PlayerOrientation.Portrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -452,7 +476,7 @@ class PlayerActivity : AppCompatActivity() {
 
       PlayerOrientation.Landscape -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 
-      PlayerOrientation.ReverseLandscape -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+      PlayerOrientation.ReverseLandscape -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
 
       PlayerOrientation.SensorLandscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }

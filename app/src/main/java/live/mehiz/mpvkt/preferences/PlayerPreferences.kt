@@ -11,7 +11,7 @@ import live.mehiz.mpvkt.ui.player.VideoAspect
 @Inject
 @SingleIn(AppScope::class)
 class PlayerPreferences(preferenceStore: PreferenceStore) {
-  val orientation = preferenceStore.getEnum("player_orientation", PlayerOrientation.SensorLandscape)
+  val orientation = preferenceStore.getEnum("player_orientation", PlayerOrientation.Video)
   val invertDuration = preferenceStore.getBoolean("invert_duration")
   val drawOverDisplayCutout = preferenceStore.getBoolean("draw_over_cutout", true)
 

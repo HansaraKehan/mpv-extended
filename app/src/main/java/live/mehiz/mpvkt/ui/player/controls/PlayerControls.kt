@@ -165,7 +165,7 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
     }
   }
   val transparentOverlay by animateFloatAsState(
-    if (controlsShown && !areControlsLocked) .8f else 0f,
+    if (controlsShown && !areControlsLocked) .6f else 0f,
     animationSpec = playerControlsExitAnimationSpec(),
     label = "controls_transparent_overlay",
   )
@@ -374,63 +374,25 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
 
             pausedForCache && showLoadingCircle -> {
               CircularProgressIndicator(
-                Modifier.size(84.dp),
-                color = Color(0xFFFF8800),
-                strokeWidth = 6.dp,
+                Modifier.size(72.dp),
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 5.dp,
               )
             }
 
-            controlsShown && !areControlsLocked -> Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(28.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Default.Replay10,
-                contentDescription = "Rewind 10 seconds",
-                tint = Color.White,
-                modifier = Modifier
-                  .size(64.dp)
-                  .clip(CircleShape)
-                  .background(Color.Black.copy(alpha = 0.35f))
-                  .clickable(
-                    onClick = {
-                      resetControls = !resetControls
-                      viewModel.seekTo((position - 10).coerceAtLeast(0), precise = false)
-                    },
-                  )
-                  .padding(14.dp),
-              )
-              Image(
-                painter = rememberAnimatedVectorPainter(icon, !paused),
-                modifier = Modifier
-                  .size(88.dp)
-                  .clip(CircleShape)
-                  .background(Color.Black.copy(alpha = 0.45f))
-                  .clickable(
-                    interaction,
-                    ripple(),
-                    onClick = viewModel::pauseUnpause,
-                  )
-                  .padding(18.dp),
-                contentDescription = null,
-              )
-              Icon(
-                imageVector = Icons.Default.Forward10,
-                contentDescription = "Forward 10 seconds",
-                tint = Color.White,
-                modifier = Modifier
-                  .size(64.dp)
-                  .clip(CircleShape)
-                  .background(Color.Black.copy(alpha = 0.35f))
-                  .clickable(
-                    onClick = {
-                      resetControls = !resetControls
-                      viewModel.seekTo((position + 10).coerceAtMost(duration), precise = false)
-                    },
-                  )
-                  .padding(14.dp),
-              )
-            }
+            controlsShown && !areControlsLocked -> Image(
+              painter = rememberAnimatedVectorPainter(icon, !paused),
+              modifier = Modifier
+                .size(84.dp)
+                .clip(CircleShape)
+                .clickable(
+                  interaction,
+                  ripple(),
+                  onClick = viewModel::pauseUnpause,
+                )
+                .padding(14.dp),
+              contentDescription = null,
+            )
           }
         }
         AnimatedVisibility(

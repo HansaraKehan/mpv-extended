@@ -67,10 +67,10 @@ fun SeekbarWithTimers(
         .let { (if (it.isNotEmpty() && it[0].start != 0f) persistentListOf(Segment("", 0f)) + it else it) + it },
       modifier = Modifier.weight(1f),
       colors = SeekerDefaults.seekerColors(
-        progressColor = Color(0xFFFF8800),
-        thumbColor = Color(0xFFFF8800),
+        progressColor = MaterialTheme.colorScheme.primary,
+        thumbColor = MaterialTheme.colorScheme.primary,
         trackColor = Color.White.copy(alpha = 0.35f),
-        readAheadColor = Color(0xFFFFB74D).copy(alpha = 0.55f),
+        readAheadColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
       ),
     )
     VideoTimer(
