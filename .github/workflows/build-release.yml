@@ -28,19 +28,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK Platform 37.0
-        run: yes | sdkmanager "platforms;android-37.0"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Accept Android SDK licenses and install Platform 37.0
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            yes | "$SDKMANAGER" "platforms;android-37.0" || true
+          fi
 
       - name: Build ARM64-v8a Preview APK
         run: |
-          chmod +x gradlew
+          chmod +x ./gradlew
           ./gradlew :app:assemblePreview --no-daemon
 
       - name: Upload APK as workflow artifact
