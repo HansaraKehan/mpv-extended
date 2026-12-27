@@ -7,3 +7,5 @@
 - Long-press a folder to pin it
 - Custom theme colour
 - Build workflow can unpack an uploaded zip, commit it and build
+- Subtitle and audio track selection: new button at the bottom left of the player
+- No purple flash in the status bar at launch

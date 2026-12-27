@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.MpvKt" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar" />
+    <style name="Theme.MpvKt" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
+        <!-- keep the launch frame neutral instead of Material's default purple -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/launch_background</item>
+    </style>
 </resources>

@@ -1,5 +1,8 @@
 package live.mehiz.mpvkt.ui.player.controls
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.filled.AspectRatio
@@ -163,6 +166,7 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
   }
   val customButton by viewModel.primaryButton.collectAsState()
   var toolsOpen by remember { mutableStateOf(false) }
+  var tracksOpen by remember { mutableStateOf(false) }
 
   LaunchedEffect(
     controlsShown,
@@ -170,8 +174,9 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
     seekbarDragPosition,
     resetControls,
     toolsOpen,
+    tracksOpen,
   ) {
-    if (controlsShown && !toolsOpen && !paused && seekbarDragPosition == null) {
+    if (controlsShown && !toolsOpen && !tracksOpen && !paused && seekbarDragPosition == null) {
       delay(playerTimeToDisappear.toLong().milliseconds)
       viewModel.hideControls()
     }
@@ -548,6 +553,25 @@ fun PlayerControls(viewModel: PlayerViewModel, onBackPress: () -> Unit, modifier
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
+            Box {
+              ControlsButton(Icons.Default.Subtitles, onClick = { tracksOpen = true })
+              DropdownMenu(expanded = tracksOpen, onDismissRequest = { tracksOpen = false }) {
+                DropdownMenuItem(
+                  text = { Text("Audio track") },
+                  onClick = {
+                    tracksOpen = false
+                    onOpenSheet(Sheets.AudioTracks)
+                  },
+                )
+                DropdownMenuItem(
+                  text = { Text("Subtitles") },
+                  onClick = {
+                    tracksOpen = false
+                    onOpenSheet(Sheets.SubtitleTracks)
+                  },
+                )
+              }
+            }
             ControlsButton(Icons.Default.LockOpen, onClick = viewModel::lockControls)
             ControlsButton(Icons.Default.ScreenRotation, onClick = viewModel::cycleScreenRotations)
             ControlsButton(Icons.Default.SkipPrevious, onClick = { activity.playSibling(-1) })
